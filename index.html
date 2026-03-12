@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Yangın Yayılım Simülasyonu</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#0a0a0f;--panel:#12131a;--border:#1e2030;--text:#c8cad0;--text-dim:#6b6e7b;--accent:#ff5722;--accent2:#ff9800;--green:#4caf50;--blue:#2196f3}
+body{background:var(--bg);color:var(--text);font-family:'Outfit',sans-serif;min-height:100vh;min-height:100dvh;overflow-x:hidden;touch-action:manipulation}
+.app{display:grid;grid-template-columns:300px 1fr;grid-template-rows:auto 1fr;height:100vh;gap:0}
+.header{grid-column:1/-1;background:var(--panel);border-bottom:1px solid var(--border);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.header-left{display:flex;align-items:center;gap:10px}
+.logo-icon{width:34px;height:34px;background:linear-gradient(135deg,#ff5722,#ff9800);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 0 20px rgba(255,87,34,.3);flex-shrink:0}
+.header h1{font-size:1.1rem;font-weight:700;letter-spacing:-.02em;background:linear-gradient(135deg,#ff5722,#ffab40);-webkit-background-clip:text;-webkit-text-fill-color:transparent;white-space:nowrap}
+.header h1 span{font-weight:300;-webkit-text-fill-color:var(--text-dim)}
+.header-stats{display:flex;gap:14px;font-family:'JetBrains Mono',monospace;font-size:.72rem;flex-wrap:wrap}
+.stat-item{display:flex;align-items:center;gap:5px}
+.stat-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.stat-dot.trees{background:var(--green)}.stat-dot.burning{background:var(--accent);box-shadow:0 0 8px rgba(255,87,34,.6)}.stat-dot.burned{background:#555}
+.sidebar{background:var(--panel);border-right:1px solid var(--border);padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 52px)}
+.sidebar::-webkit-scrollbar{width:4px}.sidebar::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+.section-title{font-size:.63rem;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:var(--text-dim);margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.section-title::before{content:'';width:3px;height:12px;background:var(--accent);border-radius:2px;flex-shrink:0}
+.param-group{background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:12px;padding:12px}
+.param-row{margin-bottom:12px}.param-row:last-child{margin-bottom:0}
+.param-label{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.param-label span:first-child{font-size:.82rem}
+.param-value{font-family:'JetBrains Mono',monospace;font-size:.75rem;color:var(--accent2);background:rgba(255,152,0,.1);padding:2px 8px;border-radius:4px}
+input[type=range]{width:100%;-webkit-appearance:none;height:6px;background:var(--border);border-radius:4px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;background:var(--accent);border-radius:50%;cursor:pointer;box-shadow:0 0 10px rgba(255,87,34,.4)}
+.wind-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;width:140px;margin:0 auto}
+.wind-btn{width:42px;height:42px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:8px;color:var(--text-dim);font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.wind-btn.active{background:rgba(255,87,34,.15);border-color:var(--accent);color:var(--accent);box-shadow:0 0 12px rgba(255,87,34,.2)}
+.wind-btn.center-btn{background:transparent;border:none;color:var(--text-dim);font-size:.6rem;cursor:default}
+.btn-row{display:flex;gap:8px}
+.btn{flex:1;padding:14px 16px;border:none;border-radius:10px;font-family:'Outfit',sans-serif;font-size:.9rem;font-weight:600;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:6px}
+.btn-start{background:linear-gradient(135deg,#ff5722,#e64a19);color:#fff;box-shadow:0 4px 15px rgba(255,87,34,.3)}
+.btn-start:active{transform:scale(.97)}
+.btn-pause{background:rgba(255,152,0,.15);color:var(--accent2);border:1px solid rgba(255,152,0,.3)}
+.btn-reset{background:rgba(255,255,255,.05);color:var(--text-dim);border:1px solid var(--border)}
+.main{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:16px;position:relative;background:radial-gradient(ellipse at center,#0f1018,#0a0a0f);overflow:hidden}
+.canvas-wrapper{position:relative;border-radius:12px;overflow:hidden;box-shadow:0 0 40px rgba(0,0,0,.5);border:1px solid var(--border);max-width:100%}
+canvas#simCanvas{display:block;cursor:crosshair;max-width:100%;height:auto;touch-action:none}
+.canvas-overlay{position:absolute;top:8px;left:8px;display:flex;gap:6px;pointer-events:none}
+.overlay-badge{font-family:'JetBrains Mono',monospace;font-size:.65rem;padding:3px 8px;border-radius:6px;background:rgba(0,0,0,.75);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.08)}
+.legend{display:flex;gap:12px;margin-top:10px;font-size:.7rem;color:var(--text-dim);flex-wrap:wrap;justify-content:center}
+.legend-item{display:flex;align-items:center;gap:5px}
+.legend-color{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.mobile-hint{font-size:.7rem;color:var(--text-dim);margin-top:6px;text-align:center}
+.terrain-options{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.terrain-btn{padding:10px;border:1px solid var(--border);border-radius:8px;background:rgba(255,255,255,.02);color:var(--text-dim);font-family:'Outfit',sans-serif;font-size:.8rem;cursor:pointer;text-align:center;transition:all .2s}
+.terrain-btn.active{background:rgba(33,150,243,.12);border-color:var(--blue);color:var(--blue)}
+.speed-btns{display:flex;gap:4px}
+.speed-btn{flex:1;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:rgba(255,255,255,.02);color:var(--text-dim);font-family:'JetBrains Mono',monospace;font-size:.72rem;cursor:pointer;text-align:center;transition:all .2s}
+.speed-btn.active{background:rgba(255,87,34,.12);border-color:var(--accent);color:var(--accent)}
+.chart-container{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:6px}
+.chart-container .section-title{margin-bottom:8px}
+.tool-toggle{display:none;gap:6px;margin-top:6px}
+.tool-btn{flex:1;padding:10px;border:1px solid var(--border);border-radius:8px;background:rgba(255,255,255,.03);color:var(--text-dim);font-family:'Outfit',sans-serif;font-size:.8rem;cursor:pointer;text-align:center;transition:all .2s}
+.tool-btn.active{border-color:var(--accent);color:var(--accent);background:rgba(255,87,34,.1)}
+.mobile-tabs{display:none;border-bottom:1px solid var(--border);background:var(--panel)}
+.mobile-tabs-inner{display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.mobile-tab{flex:1;min-width:fit-content;padding:10px 14px;border:none;background:none;color:var(--text-dim);font-family:'Outfit',sans-serif;font-size:.78rem;font-weight:600;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:all .2s}
+.mobile-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-content{display:block}.tab-content.hidden{display:none}
+@media(max-width:900px){
+  .app{grid-template-columns:1fr;grid-template-rows:auto auto 1fr;height:auto;min-height:100vh;min-height:100dvh}
+  .header{padding:10px 14px}.header h1{font-size:.95rem}
+  .header-stats{width:100%;justify-content:space-between;font-size:.65rem;gap:8px}
+  .sidebar{border-right:none;border-bottom:1px solid var(--border);max-height:45vh;padding:10px;gap:8px}
+  .main{padding:10px 8px;min-height:50vh}
+  .tool-toggle{display:flex}
+  .mobile-hint{font-size:.65rem}
+  .mobile-tabs{display:none}
+}
+@media(max-width:480px){.header-stats{font-size:.6rem;gap:4px}.stat-item{gap:3px}.legend{gap:8px;font-size:.62rem}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="header-left">
+      <div class="logo-icon">🔥</div>
+      <h1>YANGIN SİMÜLATÖRÜ <span>v2.1</span></h1>
+    </div>
+    <div class="header-stats">
+      <div class="stat-item"><div class="stat-dot trees"></div> Ağaç: <span id="statTrees">0</span></div>
+      <div class="stat-item"><div class="stat-dot burning"></div> Yanan: <span id="statBurning">0</span></div>
+      <div class="stat-item"><div class="stat-dot burned"></div> Kül: <span id="statBurned">0</span></div>
+      <div class="stat-item">⏱ <span id="statStep">0</span></div>
+    </div>
+  </div>
+  <div class="mobile-tabs"><div class="mobile-tabs-inner">
+    <button class="mobile-tab active" data-tab="all">🎛️ Tüm Ayarlar</button>
+  </div></div>
+  <div class="sidebar">
+    <!-- Kontrol butonları -->
+    <div class="btn-row">
+      <button class="btn btn-start" id="btnStart">▶ Başlat</button>
+      <button class="btn btn-pause" id="btnPause" style="display:none">⏸ Duraklat</button>
+      <button class="btn btn-reset" id="btnReset">↺ Sıfırla</button>
+    </div>
+    <!-- Orman -->
+    <div class="param-group">
+      <div class="section-title">Orman Parametreleri</div>
+      <div class="param-row"><div class="param-label"><span>🌲 Ağaç Yoğunluğu</span><span class="param-value" id="valDensity">65%</span></div><input type="range" id="density" min="10" max="95" value="65"></div>
+      <div class="param-row"><div class="param-label"><span>💧 Nem Oranı</span><span class="param-value" id="valMoisture">20%</span></div><input type="range" id="moisture" min="0" max="80" value="20"></div>
+    </div>
+    <!-- Rüzgar -->
+    <div class="param-group">
+      <div class="section-title">Rüzgar Ayarları</div>
+      <div class="param-row"><div class="param-label"><span>💨 Rüzgar Hızı</span><span class="param-value" id="valWind">20 km/h</span></div><input type="range" id="windSpeed" min="0" max="80" value="20" step="5"></div>
+      <div style="font-size:.68rem;color:var(--text-dim);margin-top:-6px;margin-bottom:8px;text-align:center" id="windDesc">Hafif esinti (Beaufort 3)</div>
+      <div class="param-row"><div class="param-label"><span>Yön seçin (3'e kadar)</span></div>
+        <div class="wind-grid">
+          <button class="wind-btn" data-dir="NW">↖</button><button class="wind-btn" data-dir="N">↑</button><button class="wind-btn" data-dir="NE">↗</button>
+          <button class="wind-btn" data-dir="W">←</button><button class="wind-btn center-btn">●</button><button class="wind-btn" data-dir="E">→</button>
+          <button class="wind-btn" data-dir="SW">↙</button><button class="wind-btn active" data-dir="S">↓</button><button class="wind-btn" data-dir="SE">↘</button>
+        </div>
+        <div style="font-size:.62rem;color:var(--text-dim);text-align:center;margin-top:4px" id="windDirLabel">Aktif: S</div>
+      </div>
+    </div>
+    <!-- Arazi -->
+    <div class="param-group">
+      <div class="section-title">Arazi Ayarları</div>
+      <div class="param-row"><div class="param-label"><span>⛰️ Eğim</span><span class="param-value" id="valSlope">0°</span></div><input type="range" id="slope" min="0" max="45" value="0"></div>
+      <div class="terrain-options">
+        <button class="terrain-btn active" data-terrain="flat">🏜️ Düz</button>
+        <button class="terrain-btn" data-terrain="hill">⛰️ Tepe</button>
+        <button class="terrain-btn" data-terrain="valley">🏞️ Vadi</button>
+        <button class="terrain-btn" data-terrain="ridge">🗻 Sırt</button>
+      </div>
+    </div>
+    <!-- Hız -->
+    <div class="param-group">
+      <div class="section-title">Simülasyon Hızı</div>
+      <div class="speed-btns">
+        <button class="speed-btn" data-speed="200">0.5x</button>
+        <button class="speed-btn active" data-speed="100">1x</button>
+        <button class="speed-btn" data-speed="50">2x</button>
+        <button class="speed-btn" data-speed="20">5x</button>
+      </div>
+    </div>
+    <!-- Grafik -->
+    <div class="chart-container">
+      <div class="section-title">Yayılım Grafiği</div>
+      <canvas id="chartCanvas" height="100"></canvas>
+    </div>
+  </div>
+  <div class="main">
+    <div class="canvas-wrapper">
+      <canvas id="simCanvas"></canvas>
+      <div class="canvas-overlay">
+        <div class="overlay-badge" id="badgeStatus">⏹ Hazır</div>
+        <div class="overlay-badge" id="badgePercent">Yanan: 0%</div>
+      </div>
+    </div>
+    <div class="tool-toggle">
+      <button class="tool-btn active" data-tool="fire">🔥 Ateş</button>
+      <button class="tool-btn" data-tool="water">💧 Su</button>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-color" style="background:#1a472a"></div> Ağaç</div>
+      <div class="legend-item"><div class="legend-color" style="background:#ff5722"></div> Yanan</div>
+      <div class="legend-item"><div class="legend-color" style="background:#2a2a2a"></div> Kül</div>
+      <div class="legend-item"><div class="legend-color" style="background:#1565c0"></div> Su</div>
+      <div class="legend-item"><div class="legend-color" style="background:#666"></div> Kaya</div>
+    </div>
+    <p class="mobile-hint" id="hintText">🖱️ Tıkla: ateş başlat | Sağ tık: su engeli</p>
+  </div>
+</div>
+<script>
+const isMobile=window.innerWidth<=900;
+const CELL=isMobile?3:4;
+let COLS,ROWS;
+function calcGridSize(){
+  const availW=Math.min(window.innerWidth-24,isMobile?window.innerWidth-16:window.innerWidth-360);
+  const availH=isMobile?window.innerHeight*0.42:window.innerHeight-120;
+  COLS=Math.max(60,Math.min(250,Math.floor(availW/CELL)));
+  ROWS=Math.max(50,Math.min(180,Math.floor(availH/CELL)));
+}
+calcGridSize();
+const EMPTY=0,TREE=1,BURNING=2,BURNED=3,WATER=4,ROCK=5;
+let grid=[],nextGrid=[],running=false,paused=false,timer=null,step=0,speed=100,windDirs=['S'],terrainType='flat',elevationMap=[],chartData={trees:[],burning:[],burned:[]},currentTool='fire';
+const canvas=document.getElementById('simCanvas'),ctx=canvas.getContext('2d');
+const chartCanvas=document.getElementById('chartCanvas'),chartCtx=chartCanvas.getContext('2d');
+function setupCanvas(){canvas.width=COLS*CELL;canvas.height=ROWS*CELL;chartCanvas.width=chartCanvas.parentElement?chartCanvas.parentElement.clientWidth-24:260}
+setupCanvas();
+
+// Tabs (disabled - all visible)
+if(!isMobile)document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('hidden'));
+
+// Tool toggle
+document.querySelectorAll('.tool-btn').forEach(b=>b.addEventListener('click',function(){
+  currentTool=this.dataset.tool;
+  document.querySelectorAll('.tool-btn').forEach(x=>x.classList.remove('active'));
+  this.classList.add('active');
+}));
+if(isMobile)document.getElementById('hintText').textContent='👆 Dokunarak ateş veya su ekle';
+
+const windOffsets={'N':{dx:0,dy:-1},'S':{dx:0,dy:1},'E':{dx:1,dy:0},'W':{dx:-1,dy:0},'NE':{dx:1,dy:-1},'NW':{dx:-1,dy:-1},'SE':{dx:1,dy:1},'SW':{dx:-1,dy:1}};
+const treeColors=['#1a5e2a','#1a6e30','#1b7a35','#1d4d25','#226b2e','#1a472a'];
+const burnColors=['#ff5722','#ff6e40','#ff9100','#ffab00','#ff3d00','#dd2c00'];
+
+function initGrid(){
+  const density=+document.getElementById('density').value;
+  grid=[];elevationMap=[];
+  for(let r=0;r<ROWS;r++){grid[r]=[];elevationMap[r]=[];for(let c=0;c<COLS;c++){elevationMap[r][c]=getElev(r,c);grid[r][c]=Math.random()*100<density?TREE:EMPTY}}
+  if(terrainType==='valley'||terrainType==='ridge')addWater();
+  for(let i=0;i<COLS*ROWS*.004;i++){let rr=~~(Math.random()*ROWS),cc=~~(Math.random()*COLS),sz=~~(Math.random()*3)+1;for(let dr=-sz;dr<=sz;dr++)for(let dc=-sz;dc<=sz;dc++){let nr=rr+dr,nc=cc+dc;if(nr>=0&&nr<ROWS&&nc>=0&&nc<COLS&&Math.random()<.6)grid[nr][nc]=ROCK}}
+  step=0;chartData={trees:[],burning:[],burned:[]};render();updateStats();
+}
+function getElev(r,c){
+  const s=+document.getElementById('slope').value;let b=0;
+  if(terrainType==='hill'){let dx=c-COLS/2,dy=r-ROWS/2;b=Math.max(0,50-Math.sqrt(dx*dx+dy*dy)*.5)}
+  else if(terrainType==='valley')b=Math.abs(c-COLS/2)*.4;
+  else if(terrainType==='ridge')b=Math.max(0,40-Math.abs(c-COLS/2)*.4);
+  return b+(r/ROWS)*s;
+}
+function addWater(){let cx=~~(COLS/2);for(let r=0;r<ROWS;r++){let o=Math.sin(r*.05)*8;for(let w=-2;w<=2;w++){let c=cx+~~o+w;if(c>=0&&c<COLS)grid[r][c]=WATER}}}
+
+function simStep(){
+  const moisture=+document.getElementById('moisture').value/100,windKmh=+document.getElementById('windSpeed').value;
+  // km/h'yi 0-10 iç skalaya çevir (üstel etki)
+  const windFactor=Math.pow(windKmh/80,1.5)*10;
+  // Çoklu rüzgar: yönlerin ortalaması
+  let windX=0,windY=0;
+  windDirs.forEach(d=>{let o=windOffsets[d];if(o){windX+=o.dx;windY+=o.dy;}});
+  let wLen=Math.sqrt(windX*windX+windY*windY);
+  if(wLen>0){windX/=wLen;windY/=wLen;}
+  nextGrid=grid.map(r=>[...r]);
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    if(grid[r][c]!==BURNING)continue;nextGrid[r][c]=BURNED;
+    for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
+      if(!dr&&!dc)continue;let nr=r+dr,nc=c+dc;
+      if(nr<0||nr>=ROWS||nc<0||nc>=COLS||grid[nr][nc]!==TREE)continue;
+      let p=.3;if(Math.abs(dr)+Math.abs(dc)===2)p*=.6;
+      if(windFactor>0){let dot=dr*windY+dc*windX;if(dot>0)p+=.12*windFactor*dot;else if(dot<0)p-=.04*windFactor*Math.abs(dot)}
+      p*=(1-moisture*.85);
+      let ed=elevationMap[nr][nc]-elevationMap[r][c];p+=ed*(ed>0?.03:.01);
+      if(windKmh>=40&&Math.random()<.002*windKmh){let er=r+~~(windY*(~~(Math.random()*5)+3)),ec=c+~~(windX*(~~(Math.random()*5)+3));if(er>=0&&er<ROWS&&ec>=0&&ec<COLS&&grid[er][ec]===TREE)nextGrid[er][ec]=BURNING}
+      if(Math.random()<Math.max(0,Math.min(1,p)))nextGrid[nr][nc]=BURNING;
+    }
+  }
+  grid=nextGrid;step++;render();updateStats();updateChart();
+  let has=false;for(let r=0;r<ROWS&&!has;r++)for(let c=0;c<COLS&&!has;c++)if(grid[r][c]===BURNING)has=true;
+  if(!has&&running){stopSim();document.getElementById('badgeStatus').textContent='✅ Tamamlandı'}
+}
+
+function render(){
+  const img=ctx.createImageData(canvas.width,canvas.height),d=img.data;
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    let R,G,B,cell=grid[r][c];
+    if(cell===EMPTY){let e=elevationMap[r][c],b=35+e*.8;R=Math.min(255,b+15);G=Math.min(255,b+5);B=Math.min(255,b-10)}
+    else if(cell===TREE){let sh=Math.max(.6,1-elevationMap[r][c]*.008),co=treeColors[(r*7+c*13)%6];R=parseInt(co.substr(1,2),16)*sh;G=parseInt(co.substr(3,2),16)*sh;B=parseInt(co.substr(5,2),16)*sh}
+    else if(cell===BURNING){let co=burnColors[~~(Math.random()*6)];R=parseInt(co.substr(1,2),16);G=parseInt(co.substr(3,2),16);B=parseInt(co.substr(5,2),16)}
+    else if(cell===BURNED){R=30+Math.random()*15;G=28+Math.random()*10;B=25}
+    else if(cell===WATER){R=15;G=80+Math.random()*15;B=170+Math.random()*20}
+    else{let v=80+Math.random()*20;R=G=B=v}
+    for(let pr=0;pr<CELL;pr++)for(let pc=0;pc<CELL;pc++){let i=((r*CELL+pr)*canvas.width+(c*CELL+pc))*4;d[i]=R;d[i+1]=G;d[i+2]=B;d[i+3]=255}
+  }
+  ctx.putImageData(img,0,0);
+}
+
+function updateStats(){
+  let t=0,b=0,d=0;for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){if(grid[r][c]===TREE)t++;else if(grid[r][c]===BURNING)b++;else if(grid[r][c]===BURNED)d++}
+  document.getElementById('statTrees').textContent=t;document.getElementById('statBurning').textContent=b;document.getElementById('statBurned').textContent=d;document.getElementById('statStep').textContent=step;
+  let total=t+b+d,pct=total>0?((d+b)/total*100).toFixed(1):0;document.getElementById('badgePercent').textContent='Yanan: '+pct+'%';
+  chartData.trees.push(t);chartData.burning.push(b);chartData.burned.push(d);
+}
+
+function updateChart(){
+  const w=chartCanvas.width,h=chartCanvas.height;chartCtx.clearRect(0,0,w,h);
+  const mx=200;let t=chartData.trees.slice(-mx),b=chartData.burning.slice(-mx),d=chartData.burned.slice(-mx);
+  if(t.length<2)return;let mv=Math.max(...t,...b,...d,1);
+  function dl(data,col){chartCtx.beginPath();chartCtx.strokeStyle=col;chartCtx.lineWidth=1.5;for(let i=0;i<data.length;i++){let x=i/(mx-1)*w,y=h-(data[i]/mv)*(h-10)-5;i===0?chartCtx.moveTo(x,y):chartCtx.lineTo(x,y)}chartCtx.stroke()}
+  dl(t,'#4caf50');dl(b,'#ff5722');dl(d,'#666');
+}
+
+function startSim(){
+  if(paused){paused=false;timer=setInterval(simStep,speed);document.getElementById('btnStart').style.display='none';document.getElementById('btnPause').style.display='flex';document.getElementById('badgeStatus').textContent='🔥 Simülasyon';return}
+  let has=false;for(let r=0;r<ROWS&&!has;r++)for(let c=0;c<COLS&&!has;c++)if(grid[r][c]===BURNING)has=true;
+  if(!has){let ig=0,at=0;while(ig<3&&at<1000){let r=~~(Math.random()*ROWS),c=~~(Math.random()*COLS);if(grid[r][c]===TREE){for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){let nr=r+dr,nc=c+dc;if(nr>=0&&nr<ROWS&&nc>=0&&nc<COLS&&grid[nr][nc]===TREE)grid[nr][nc]=BURNING}ig++}at++}render();updateStats()}
+  running=true;paused=false;timer=setInterval(simStep,speed);document.getElementById('btnStart').style.display='none';document.getElementById('btnPause').style.display='flex';document.getElementById('badgeStatus').textContent='🔥 Simülasyon';
+}
+function pauseSim(){paused=true;clearInterval(timer);document.getElementById('btnStart').style.display='flex';document.getElementById('btnStart').innerHTML='▶ Devam';document.getElementById('btnPause').style.display='none';document.getElementById('badgeStatus').textContent='⏸ Duraklatıldı'}
+function stopSim(){running=false;paused=false;clearInterval(timer);document.getElementById('btnStart').style.display='flex';document.getElementById('btnStart').innerHTML='▶ Başlat';document.getElementById('btnPause').style.display='none'}
+function resetSim(){stopSim();initGrid();document.getElementById('badgeStatus').textContent='⏹ Hazır'}
+
+document.getElementById('btnStart').addEventListener('click',startSim);
+document.getElementById('btnPause').addEventListener('click',pauseSim);
+document.getElementById('btnReset').addEventListener('click',resetSim);
+
+document.querySelectorAll('.wind-btn[data-dir]').forEach(b=>b.addEventListener('click',function(){
+  let dir=this.dataset.dir;
+  if(this.classList.contains('active')){
+    // Kaldır (en az 1 yön kalmalı)
+    if(windDirs.length>1){
+      windDirs=windDirs.filter(d=>d!==dir);
+      this.classList.remove('active');
+    }
+  }else{
+    // Ekle (max 3)
+    if(windDirs.length<3){
+      windDirs.push(dir);
+      this.classList.add('active');
+    }
+  }
+  document.getElementById('windDirLabel').textContent='Aktif: '+windDirs.join(', ');
+}));
+document.querySelectorAll('.terrain-btn').forEach(b=>b.addEventListener('click',function(){terrainType=this.dataset.terrain;document.querySelectorAll('.terrain-btn').forEach(x=>x.classList.remove('active'));this.classList.add('active');if(!running)initGrid()}));
+document.querySelectorAll('.speed-btn').forEach(b=>b.addEventListener('click',function(){speed=+this.dataset.speed;document.querySelectorAll('.speed-btn').forEach(x=>x.classList.remove('active'));this.classList.add('active');if(running&&!paused){clearInterval(timer);timer=setInterval(simStep,speed)}}));
+
+['density','moisture','windSpeed','slope'].forEach(id=>{const el=document.getElementById(id);el.addEventListener('input',()=>{
+  if(id==='density')document.getElementById('valDensity').textContent=el.value+'%';
+  if(id==='moisture')document.getElementById('valMoisture').textContent=el.value+'%';
+  if(id==='windSpeed'){
+    document.getElementById('valWind').textContent=el.value+' km/h';
+    let v=+el.value,desc='';
+    if(v===0)desc='Sakin (Beaufort 0)';
+    else if(v<=5)desc='Çok hafif (Beaufort 1)';
+    else if(v<=10)desc='Hafif esinti (Beaufort 2)';
+    else if(v<=20)desc='Hafif rüzgar (Beaufort 3)';
+    else if(v<=30)desc='Orta rüzgar (Beaufort 4)';
+    else if(v<=40)desc='Sert esinti (Beaufort 5)';
+    else if(v<=50)desc='Kuvvetli rüzgar (Beaufort 6)';
+    else if(v<=60)desc='Çok kuvvetli (Beaufort 7)';
+    else if(v<=70)desc='Fırtına (Beaufort 8-9)';
+    else desc='Şiddetli fırtına (Beaufort 10+)';
+    document.getElementById('windDesc').textContent=desc;
+  }
+  if(id==='slope')document.getElementById('valSlope').textContent=el.value+'°';
+})});
+
+function getCellFromEvent(e){
+  const rect=canvas.getBoundingClientRect(),sx=canvas.width/rect.width,sy=canvas.height/rect.height;
+  let cx,cy;
+  if(e.touches&&e.touches.length){cx=e.touches[0].clientX;cy=e.touches[0].clientY}
+  else if(e.changedTouches&&e.changedTouches.length){cx=e.changedTouches[0].clientX;cy=e.changedTouches[0].clientY}
+  else{cx=e.clientX;cy=e.clientY}
+  return{r:~~((cy-rect.top)*sy/CELL),c:~~((cx-rect.left)*sx/CELL)};
+}
+function applyTool(r,c,tool){
+  if(r<0||r>=ROWS||c<0||c>=COLS)return;
+  let sz=tool==='fire'?(isMobile?2:1):(isMobile?3:2);
+  for(let dr=-sz;dr<=sz;dr++)for(let dc=-sz;dc<=sz;dc++){let nr=r+dr,nc=c+dc;if(nr>=0&&nr<ROWS&&nc>=0&&nc<COLS){if(tool==='fire'){if(grid[nr][nc]===TREE)grid[nr][nc]=BURNING}else grid[nr][nc]=WATER}}
+  render();updateStats();
+}
+
+let isDrawing=false;
+canvas.addEventListener('mousedown',e=>{if(e.button===2)return;isDrawing=true;const{r,c}=getCellFromEvent(e);applyTool(r,c,currentTool)});
+canvas.addEventListener('mousemove',e=>{if(!isDrawing)return;const{r,c}=getCellFromEvent(e);applyTool(r,c,currentTool)});
+canvas.addEventListener('mouseup',()=>isDrawing=false);
+canvas.addEventListener('mouseleave',()=>isDrawing=false);
+canvas.addEventListener('contextmenu',e=>{e.preventDefault();const{r,c}=getCellFromEvent(e);applyTool(r,c,'water')});
+canvas.addEventListener('touchstart',e=>{e.preventDefault();isDrawing=true;const{r,c}=getCellFromEvent(e);applyTool(r,c,currentTool)},{passive:false});
+canvas.addEventListener('touchmove',e=>{e.preventDefault();if(!isDrawing)return;const{r,c}=getCellFromEvent(e);applyTool(r,c,currentTool)},{passive:false});
+canvas.addEventListener('touchend',e=>{e.preventDefault();isDrawing=false},{passive:false});
+
+initGrid();
+window.addEventListener('resize',()=>{clearTimeout(window._rt);window._rt=setTimeout(()=>{calcGridSize();setupCanvas();initGrid()},300)});
+</script>
+</body>
+</html>
